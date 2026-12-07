@@ -1,16 +1,15 @@
-'use strict'
+import assert from 'node:assert/strict'
+import { describe, it, before, beforeEach } from 'node:test'
 
-const assert = require('node:assert/strict')
-const { describe, it, before, beforeEach } = require('node:test')
-
-const { Address } = require('@haraka/email-address')
-const {
+import { DENY } from '@haraka/constants'
+import { Address } from '@haraka/email-address'
+import {
   assertResult,
   callHook,
   makeConnection,
   makePlugin,
-} = require('haraka-test-fixtures')
-const tlds = require('haraka-tld')
+} from '@haraka/test-fixtures'
+import * as tlds from '@haraka/tld'
 
 // haraka-tld loads its public suffix and TLD lists asynchronously; any test
 // that calls get_organizational_domain must wait for that to finish.
@@ -72,8 +71,9 @@ describe('get_domain', () => {
 describe('any', () => {
   let plugin
   let connection
-  beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+  beforeEach(async () => {
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
+    await plugin.tlds_ready
     plugin.cfg.check.any = true
     connection = makeConnection({ withTxn: true })
   })
@@ -200,11 +200,55 @@ describe('any', () => {
   }
 })
 
+describe('async hooks', () => {
+  let plugin, connection, logged
+  beforeEach(async () => {
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
+    await plugin.tlds_ready
+    plugin.cfg.check.any = true
+    connection = makeConnection({ withTxn: true })
+    logged = []
+    connection.logerror = (_, msg) => logged.push(msg)
+  })
+
+  for (const [hook, check] of [
+    ['any', 'check_any'],
+    ['data_any', 'check_from_header'],
+  ]) {
+    it(`${hook} logs an error and passes, instead of rejecting`, async () => {
+      connection.hook = 'mail'
+      plugin[check] = () => {
+        throw new TypeError('oops')
+      }
+      const { rc } = await callHook(plugin, hook, connection, [
+        new Address('<user@example.com>'),
+      ])
+      assert.equal(rc, undefined)
+      assert.match(logged[0], /^TypeError: oops/)
+    })
+  }
+
+  it('any checks the hook it was called for, not the current one', async () => {
+    let release
+    plugin.tlds_ready = new Promise((resolve) => (release = resolve))
+    plugin.list.domain.any['example.com'] = true
+    connection.hook = 'mail'
+    const pending = callHook(plugin, 'any', connection, [
+      new Address('<user@example.com>'),
+    ])
+    connection.hook = 'disconnect'
+    release()
+    const { rc } = await pending
+    assert.equal(rc, DENY)
+  })
+})
+
 describe('data_any', () => {
   let plugin
   let connection
-  beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+  beforeEach(async () => {
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
+    await plugin.tlds_ready
     plugin.cfg.check.any = true
     connection = makeConnection({ withTxn: true })
   })
@@ -242,6 +286,24 @@ describe('data_any', () => {
       },
     },
     {
+      name: 'passes a whitelisted From address in a blacklisted domain',
+      setup: (p, c) => {
+        p.list.domain.any['aol.com'] = true
+        p.list.domain.any['!friend@aol.com'] = true
+        c.transaction.add_header('From', 'friend@aol.com')
+      },
+      expect: { rc: undefined, bucket: 'pass', resultsOn: 'connection' },
+    },
+    {
+      name: 'passes a whitelisted From subdomain in a blacklisted domain',
+      setup: (p, c) => {
+        p.list.domain.any['example.com'] = true
+        p.list.domain.any['!special.example.com'] = true
+        c.transaction.add_header('From', 'user@special.example.com')
+      },
+      expect: { rc: undefined, bucket: 'pass', resultsOn: 'connection' },
+    },
+    {
       name: 'records unlisted msg when From not in list',
       setup: (_, c) => c.transaction.add_header('From', 'user@example.com'),
       expect: { rc: undefined, bucket: 'msg', resultsOn: 'connection' },
@@ -265,10 +327,20 @@ describe('data_any', () => {
 
 describe('load_domain_file', () => {
   let plugin
-  beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+  beforeEach(async () => {
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
+    await plugin.tlds_ready
     plugin.cfg.check.any = true
     plugin.list.domain.any = {}
+  })
+
+  it('a reload drops entries removed from the file', () => {
+    plugin.config.get = () => ['spam-central.com']
+    plugin.load_domain_file('domain', 'any')
+    assert.equal(plugin.list.domain.any['spam-central.com'], true)
+    plugin.config.get = () => []
+    plugin.load_domain_file('domain', 'any')
+    assert.deepEqual(Object.keys(plugin.list.domain.any), [])
   })
 
   it('skips when check.any is disabled', () => {

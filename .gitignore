@@ -59,3 +59,4 @@ typings/
 
 haraka-update.sh
 package-lock.json
+/types/

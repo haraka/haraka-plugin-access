@@ -1,19 +1,18 @@
-'use strict'
+import assert from 'node:assert/strict'
+import { describe, it, beforeEach } from 'node:test'
 
-const assert = require('node:assert/strict')
-const { describe, it, beforeEach } = require('node:test')
-
-const {
+import { DENY } from '@haraka/constants'
+import {
   assertResult,
   callConnect,
   makeConnection,
   makePlugin,
-} = require('haraka-test-fixtures')
+} from '@haraka/test-fixtures'
 
 describe('rdns_access', () => {
   let plugin, connection
   beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
     connection = makeConnection({ ip: '1.1.1.1', withTxn: true })
     connection.remote.host = 'host.example.com'
   })
@@ -38,7 +37,7 @@ describe('rdns_access', () => {
       setup: (p) => {
         p.list.black.conn['host.example.com'] = true
       },
-      expect: { rc: DENYDISCONNECT, bucket: 'fail', msg: denyMsg },
+      expect: { rc: DENY, bucket: 'fail', msg: denyMsg },
     },
     {
       name: 'blacklist regex',
@@ -47,7 +46,7 @@ describe('rdns_access', () => {
         p.list_re.black.conn = [new RegExp('^(.*spam.com)$', 'i')]
       },
       expect: {
-        rc: DENYDISCONNECT,
+        rc: DENY,
         bucket: 'fail',
         msg: 'host.antispam.com [1.1.1.1] You are not allowed to connect',
       },

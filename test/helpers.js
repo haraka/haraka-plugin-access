@@ -1,9 +1,7 @@
-'use strict'
+import assert from 'node:assert/strict'
+import { describe, it, beforeEach } from 'node:test'
 
-const assert = require('node:assert/strict')
-const { describe, it, beforeEach } = require('node:test')
-
-const { makePlugin } = require('haraka-test-fixtures')
+import { makePlugin } from '@haraka/test-fixtures'
 
 const phases = ['mail', 'rcpt']
 const types = ['white', 'black']
@@ -12,7 +10,7 @@ const cases = types.flatMap((type) => phases.map((phase) => ({ type, phase })))
 describe('in_list', () => {
   let plugin
   beforeEach(() => {
-    plugin = makePlugin('../index', { register: false })
+    plugin = makePlugin('access', { register: false })
   })
 
   for (const { type, phase } of cases) {
@@ -93,7 +91,7 @@ describe('in_re_list', () => {
 describe('load_file', () => {
   let plugin
   beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
   })
 
   it('case normalizing', () => {
@@ -107,7 +105,7 @@ describe('load_file', () => {
 describe('load_re_file', () => {
   let plugin
   beforeEach(() => {
-    plugin = makePlugin('access', { configDir: __dirname })
+    plugin = makePlugin('access', { configDir: import.meta.dirname })
   })
 
   it('whitelist', () => {
@@ -119,5 +117,53 @@ describe('load_re_file', () => {
     )
     assert.equal(plugin.in_re_list('white', 'mail', 'list@harail.com'), false)
     assert.equal(plugin.in_re_list('white', 'mail', 'LIST@harail.com'), false)
+  })
+})
+
+describe('load_access_ini', () => {
+  let plugin, files
+  beforeEach(() => {
+    plugin = makePlugin('access', { register: false })
+    plugin.init_config()
+    files = {}
+    plugin.config.get = (name) => files[name] ?? {}
+  })
+
+  const access_ini = (deny_msg) => ({
+    check: { any: true, conn: true, mail: true, rcpt: true },
+    rcpt: { accept: false },
+    deny_msg,
+  })
+
+  it('a reload drops a deny_msg removed from access.ini', () => {
+    files['access.ini'] = access_ini({ mail: 'Go away' })
+    plugin.load_access_ini()
+    assert.equal(plugin.cfg.deny_msg.mail, 'Go away')
+
+    files['access.ini'] = access_ini()
+    plugin.load_access_ini()
+    assert.equal(plugin.cfg.deny_msg.mail, 'That sender cannot send mail here')
+  })
+
+  it('reads deny_msg from the files of the plugins it replaced', () => {
+    files['access.ini'] = access_ini()
+    files['mail_from.access.ini'] = { general: { deny_msg: 'No' } }
+    plugin.load_access_ini()
+    assert.equal(plugin.cfg.deny_msg.mail, 'No')
+  })
+
+  it('reloads when those files change', () => {
+    const watched = []
+    plugin.config.get = (name, ...args) => {
+      if (args.some((a) => typeof a === 'function')) watched.push(name)
+      return access_ini()
+    }
+    plugin.load_access_ini()
+    assert.deepEqual(watched.sort(), [
+      'access.ini',
+      'connect.rdns_access.ini',
+      'mail_from.access.ini',
+      'rcpt_to.access.ini',
+    ])
   })
 })
