@@ -4,6 +4,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+### [2.0.0] - 2026-12-07
+
+- change: ESM, requires Node 24; .d.ts from JSDoc
+- change: refuse a blacklisted rDNS with DENY, then 503 until QUIT (RFC 5321 §3.1)
+- change: any_whitelist(email, domain, org_domain)
+- change: load_domain_file() takes no arguments
+- fix: wait for the TLD lists before loading access.domains
+- fix: the From header honors !user@domain and !sub.domain
+- fix: an error in an async hook is logged, not a crash
+- fix: a reload drops entries removed from access.domains
+- fix: a reload drops a deny_msg removed from access.ini
+- fix: reload deny_msg from the files of the plugins it replaced
+- dep: @haraka/constants 2, net-utils 2.1, tld 2, utils 3
+- dep: @haraka/test-fixtures 2
 - test: refactored against test-fixtures 1.7.0
 
 ### [1.4.0] - 2026-05-28
@@ -102,3 +116,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [1.2.0]: https://github.com/haraka/haraka-plugin-access/releases/tag/v1.2.0
 [1.3.0]: https://github.com/haraka/haraka-plugin-access/releases/tag/v1.3.0
 [1.4.0]: https://github.com/haraka/haraka-plugin-access/releases/tag/v1.4.0
+[2.0.0]: https://github.com/haraka/haraka-plugin-access/releases/tag/v2.0.0
