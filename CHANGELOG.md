@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - change: ESM, requires Node 24; .d.ts from JSDoc
 - change: refuse a blacklisted rDNS with DENY, then 503 until QUIT (RFC 5321 §3.1)
 - change: any_whitelist(email, domain, org_domain)
+- change: load_domain_file() takes no arguments
 - fix: wait for the TLD lists before loading access.domains
 - fix: the From header honors !user@domain and !sub.domain
 - fix: an error in an async hook is logged, not a crash

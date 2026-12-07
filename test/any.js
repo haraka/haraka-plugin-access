@@ -336,32 +336,32 @@ describe('load_domain_file', () => {
 
   it('a reload drops entries removed from the file', () => {
     plugin.config.get = () => ['spam-central.com']
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.equal(plugin.list.domain.any['spam-central.com'], true)
     plugin.config.get = () => []
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.deepEqual(Object.keys(plugin.list.domain.any), [])
   })
 
   it('skips when check.any is disabled', () => {
     plugin.cfg.check.any = false
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.deepEqual(plugin.list.domain.any, {})
   })
 
   it('reduces domain entries to organizational domain', () => {
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.equal(plugin.list.domain.any['spam-central.com'], true)
   })
 
   it('stores ! whitelist entries verbatim', () => {
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.equal(plugin.list.domain.any['!special.example.com'], true)
     assert.equal(plugin.list.domain.any['!friend@aol.com'], true)
   })
 
   it('lowercases entries on load', () => {
-    plugin.load_domain_file('domain', 'any')
+    plugin.load_domain_file()
     assert.equal(plugin.list.domain.any['mixed-case.com'], true)
   })
 })

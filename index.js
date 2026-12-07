@@ -37,7 +37,7 @@ export function register() {
   if (this.cfg.check.any) {
     // the TLD lists load asynchronously, and load_domain_file needs them
     this.tlds_ready = tlds.ready.then(
-      () => this.load_domain_file('domain', 'any'),
+      () => this.load_domain_file(),
       (err) =>
         this.logerror(
           `TLD lists: ${err.message}; the access.domains list is off`,
@@ -577,19 +577,15 @@ export function load_re_file(type, phase) {
   this.list_re[type][phase] = regex_list.map((r) => new RegExp(`^(${r})$`, 'i'))
 }
 
-/**
- * @param {'domain'} type
- * @param {string} phase
- */
-export function load_domain_file(type, phase) {
-  if (!this.cfg.check[phase]) {
-    this.logdebug(`skipping ${this.cfg[type][phase]}`)
+export function load_domain_file() {
+  const file_name = this.cfg.domain.any
+  if (!this.cfg.check.any) {
+    this.logdebug(`skipping ${file_name}`)
     return
   }
 
-  const file_name = this.cfg[type][phase]
   const list = this.config.get(file_name, 'list', () => {
-    this.load_domain_file(type, phase)
+    this.load_domain_file()
   })
 
   const listAsHash = Object.create(null) // null-proto: see init_lists
@@ -603,5 +599,5 @@ export function load_domain_file(type, phase) {
     const d = tlds.get_organizational_domain(entry)
     if (d) listAsHash[d.toLowerCase()] = true
   }
-  this.list[type][phase] = listAsHash
+  this.list.domain.any = listAsHash
 }
